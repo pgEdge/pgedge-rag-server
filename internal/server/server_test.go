@@ -12,6 +12,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -1251,6 +1252,57 @@ func TestPipelineEndpoint_ProviderMisconfigurationIs502(t *testing.T) {
 			}
 			if resp.Error.Message != tt.wantMsg {
 				t.Errorf("expected message %q, got %q", tt.wantMsg, resp.Error.Message)
+			}
+		})
+	}
+}
+
+func TestNewTLSConfigRequiresTLS13(t *testing.T) {
+	t.Parallel()
+
+	ts := httptest.NewUnstartedServer(http.HandlerFunc(
+		func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}))
+	ts.TLS = newTLSConfig()
+	ts.StartTLS()
+	t.Cleanup(ts.Close)
+
+	tests := []struct {
+		name       string
+		maxVersion uint16
+		wantErr    bool
+	}{
+		{"TLS 1.2 client is refused", tls.VersionTLS12, true},
+		{"TLS 1.3 client is accepted", tls.VersionTLS13, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			client := ts.Client()
+			transport := client.Transport.(*http.Transport).Clone()
+			transport.TLSClientConfig.MaxVersion = tt.maxVersion
+			client = &http.Client{Transport: transport}
+
+			resp, err := client.Get(ts.URL)
+			if tt.wantErr {
+				if err == nil {
+					resp.Body.Close()
+					t.Fatal("expected TLS handshake to fail")
+				}
+				if !strings.Contains(err.Error(), "protocol version") {
+					t.Fatalf("expected protocol version error, got: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			defer resp.Body.Close()
+			if resp.TLS == nil || resp.TLS.Version != tls.VersionTLS13 {
+				t.Fatalf("expected TLS 1.3 connection, got %+v", resp.TLS)
 			}
 		})
 	}

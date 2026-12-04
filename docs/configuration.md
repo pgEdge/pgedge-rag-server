@@ -122,6 +122,10 @@ server:
 | `cors.enabled`         | Enable CORS headers                | `false`       |
 | `cors.allowed_origins` | List of allowed origins            | `[]` (none)   |
 
+When TLS is enabled, the server accepts TLS 1.3 connections only, so
+that clients can use hybrid post-quantum key exchange
+(`X25519MLKEM768`); clients that support only TLS 1.2 cannot connect.
+
 ## Specifying Properties in the Identity Section
 
 By default every query runs as the database role in a pipeline's

@@ -164,15 +164,21 @@ func (s *Server) ListenAndServe() error {
 
 // serveTLS starts the server with TLS.
 func (s *Server) serveTLS() error {
-	tlsCfg := &tls.Config{
-		MinVersion: tls.VersionTLS12,
-	}
-	s.server.TLSConfig = tlsCfg
+	s.server.TLSConfig = newTLSConfig()
 
 	return s.server.ListenAndServeTLS(
 		s.config.Server.TLS.CertFile,
 		s.config.Server.TLS.KeyFile,
 	)
+}
+
+// newTLSConfig returns the TLS configuration for the HTTPS listener.
+// TLS 1.3 is required because hybrid post-quantum key exchange
+// (X25519MLKEM768, which Go offers by default) is only available there.
+func newTLSConfig() *tls.Config {
+	return &tls.Config{
+		MinVersion: tls.VersionTLS13,
+	}
 }
 
 // Shutdown gracefully shuts down the server.
