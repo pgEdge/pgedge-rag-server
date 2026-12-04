@@ -9,6 +9,14 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Security
+
+- When TLS is enabled, the HTTP server now requires TLS 1.3, so that
+  connections can use the hybrid post-quantum key exchange
+  (`X25519MLKEM768`) that Go offers by default. Clients limited to
+  TLS 1.2 can no longer connect
+  ([#75](https://github.com/pgEdge/pgedge-rag-server/issues/75)).
+
 ## [2.0.1] - 2026-11-10
 
 ### Security
